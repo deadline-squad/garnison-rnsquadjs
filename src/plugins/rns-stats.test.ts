@@ -31,6 +31,7 @@ import rnsStats, {
   matchPoints,
   playerRef,
   ratingRow,
+  ticketCount,
   weekResetData,
 } from './rns-stats';
 
@@ -140,6 +141,20 @@ describe('payload builders', () => {
   });
 });
 
+describe('ticketCount', () => {
+  it('reads a count given as a number or a string', () => {
+    expect(ticketCount(315)).toBe(315);
+    expect(ticketCount('315')).toBe(315);
+    expect(ticketCount('0')).toBe(0);
+  });
+
+  it('drops what is not a count of 0..65535', () => {
+    for (const value of [undefined, null, '', 'abc', -1, 1.5, 65536]) {
+      expect(ticketCount(value)).toBeUndefined();
+    }
+  });
+});
+
 describe('weekResetData', () => {
   const originalTz = process.env.TZ;
   beforeEach(() => {
@@ -209,16 +224,19 @@ describe('rnsStats state sync', () => {
     return listener;
   };
 
-  const endRound = async (listener: ReturnType<typeof start>) => {
+  const endRound = async (
+    listener: ReturnType<typeof start>,
+    tickets: [unknown, unknown] = [120, 0],
+  ) => {
     listener.emit(EVENTS.ROUND_TICKETS, {
       team: '1',
       action: 'won',
-      tickets: 120,
+      tickets: tickets[0],
     });
     listener.emit(EVENTS.ROUND_TICKETS, {
       team: '2',
       action: 'lose',
-      tickets: 0,
+      tickets: tickets[1],
     });
     listener.emit(EVENTS.ROUND_ENDED, {});
     await vi.waitFor(() => expect(db.creatingTimeStamp).toHaveBeenCalled());
@@ -300,6 +318,19 @@ describe('rnsStats state sync', () => {
     for (const call of calls) {
       expect(keysOf(call.data).filter((key) => COMBAT.test(key))).toEqual([]);
     }
+  });
+
+  it('sends the tickets of the log parser as numbers', async () => {
+    db.getPlayerStandings.mockResolvedValue([
+      standing(STEAM_A),
+      standing(STEAM_B),
+    ]);
+    const listener = start();
+
+    await endRound(listener, ['315', '0']);
+
+    const result = calls.find((call) => call.kind === 'match_result');
+    expect((result?.data as MatchResultSync).tickets).toEqual([315, 0]);
   });
 
   it('announces the week reset and then a full ratings snapshot', async () => {
