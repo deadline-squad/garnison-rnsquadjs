@@ -76,6 +76,19 @@ interface MatchTicketInfo {
   tickets?: number;
 }
 
+/**
+ * Tickets of a `ROUND_TICKETS` event as a count the panel accepts (0..65535).
+ * The log parser gives them as a string ("315"); the panel rejects a string in
+ * `match_result` and the queued frame then blocks the bridge until a restart.
+ */
+export function ticketCount(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
+  const count = Number(value);
+  return Number.isInteger(count) && count >= 0 && count <= 0xffff
+    ? count
+    : undefined;
+}
+
 /** Rating period the panel stores the plugin's ratings under. */
 export const PERIOD_KEY = 'all-time';
 
@@ -378,9 +391,7 @@ export default definePlugin({
         subfaction: (data as Record<string, unknown>).subfaction as
           | string
           | undefined,
-        tickets: (data as Record<string, unknown>).tickets as
-          | number
-          | undefined,
+        tickets: ticketCount((data as Record<string, unknown>).tickets),
       });
     };
 
