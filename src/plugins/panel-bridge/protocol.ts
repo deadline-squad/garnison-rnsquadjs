@@ -173,7 +173,7 @@ export type BanScope = "server" | "global";
  */
 export type Batch = { 
 /**
- * Events.
+ * Events in `(run, seq)` order.
  */
 events: Array<BridgeEvent>, 
 /**
@@ -319,7 +319,7 @@ export type Command = {
  */
 request_id: string, 
 /**
- * Issuer.
+ * Who issued the command.
  */
 initiator: Initiator, } & ({ "command": "kick", "args": PlayerReasonArgs } | { "command": "warn", "args": PlayerMessageArgs } | { "command": "player_message", "args": PlayerMessageArgs } | { "command": "broadcast", "args": MessageArgs } | { "command": "squad_message", "args": SquadMessageArgs } | { "command": "change_map", "args": LayerArgs } | { "command": "set_next_map", "args": LayerArgs } | { "command": "end_match", "args": Empty } | { "command": "team_change", "args": PlayerArgs } | { "command": "remove_from_squad", "args": PlayerArgs } | { "command": "disband_squad", "args": SquadArgs } | { "command": "restart_match", "args": Empty } | { "command": "reload_config", "args": Empty });
 
@@ -411,6 +411,8 @@ reason?: string, };
 
 /**
  * Payload of messages whose data is an empty object `{}`.
+ *
+ * A struct with braces, not a unit struct: serde writes a unit struct as `null`, the wire needs `{}`.
  */
 export type Empty = Record<symbol, never>;
 
@@ -424,7 +426,7 @@ export type ErrorCode = "stale_run" | "protocol";
  */
 export type ErrorFrame = { 
 /**
- * Code.
+ * Why the connection is closed.
  */
 code: ErrorCode, 
 /**
@@ -533,7 +535,7 @@ rnsquadjs_version: string, };
  */
 export type HelloError = { 
 /**
- * Code.
+ * Why the `hello` was rejected.
  */
 code: HelloErrorCode, 
 /**
@@ -619,11 +621,11 @@ export type MaintenanceMode = "round_end" | "now";
  */
 export type MaintenancePlan = { 
 /**
- * Plan.
+ * Plan ID; `maintenance_ready` and `maintenance_cancel` refer to it.
  */
 plan_id: string, 
 /**
- * Reasons.
+ * Why the restart is planned (one or more).
  */
 reasons: Array<MaintenanceReason>, 
 /**
@@ -715,7 +717,7 @@ rating_after: number, };
  */
 export type MatchResultSync = { 
 /**
- * Match.
+ * Match ID (`UUIDv7`).
  */
 match_id: string, 
 /**
@@ -731,7 +733,7 @@ winner_team: number,
  */
 tickets: [number, number], 
 /**
- * Players.
+ * Every player of the match with points and ratings.
  */
 players: Array<MatchResultPlayer>, };
 
@@ -855,7 +857,7 @@ export type PawnKind = "infantry" | "emplacement" | "deployable";
  */
 export type PlayerArgs = { 
 /**
- * Target (EOS ID has priority).
+ * Target player.
  */
 player: PlayerRef, };
 
@@ -974,7 +976,7 @@ reason: string, };
  */
 export type PlayerMessageArgs = { 
 /**
- * Target (EOS ID has priority).
+ * Target player.
  */
 player: PlayerRef, 
 /**
@@ -1029,7 +1031,7 @@ rows: Array<PlayerRatingRow>, };
  */
 export type PlayerReasonArgs = { 
 /**
- * Target (EOS ID has priority).
+ * Target player.
  */
 player: PlayerRef, 
 /**
@@ -1172,7 +1174,7 @@ export type RestartReason = "daily";
  */
 export type RestartRequest = { 
 /**
- * Reason.
+ * Why `RNSquadJS` wants the restart.
  */
 reason: RestartReason, };
 
@@ -1258,11 +1260,11 @@ layer: string,
  */
 next_layer?: string, 
 /**
- * Online players.
+ * Number of players online.
  */
 players: number, 
 /**
- * Player slots.
+ * Number of player slots.
  */
 max_players: number, 
 /**
@@ -1283,15 +1285,15 @@ play_time_s: number, };
  */
 export type ServerMaintenanceData = { 
 /**
- * Maintenance plan.
+ * Plan ID, as in `maintenance_plan.plan_id`.
  */
 plan_id: string, 
 /**
- * Reasons.
+ * Why the restart is planned.
  */
 reasons: Array<MaintenanceReason>, 
 /**
- * Mode.
+ * `round_end` waits for `ROUND_ENDED`, `now` restarts at once.
  */
 mode: MaintenanceMode, 
 /**
