@@ -101,6 +101,9 @@ function toNumber(value: string | number | null | undefined): number | null {
   return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
 }
 
+/** Ids whose last nickname the roster keeps (two per player). */
+const MAX_REMEMBERED_NAMES = 20_000;
+
 const EMPTY_PLAYER: PlayerInfo = {
   name: null,
   steam_id: null,
@@ -140,15 +143,24 @@ function sameIds(a: PlayerInfo, b: PlayerInfo): boolean {
  */
 export class Roster {
   private players: PlayerInfo[] = [];
+  /**
+   * Last nickname seen per id (`s:` Steam, `e:` EOS), kept after the player
+   * leaves: a log `PLAYER_CONNECTED` carries no nickname and comes before the
+   * next player list, and after a map change every player connects again.
+   * Insertion order makes the first entry the oldest one to drop.
+   */
+  private readonly names = new Map<string, string>();
 
   /** Replaces the roster with a full player list. */
   replace(players: readonly TPlayer[]): void {
     this.players = players.map(fromState);
+    for (const info of this.players) this.rememberName(info);
   }
 
   /** Adds a player or updates the one with the same ids. */
   upsert(player: TPlayer): void {
     const info = fromState(player);
+    this.rememberName(info);
     const at = this.players.findIndex((known) => sameIds(known, info));
     if (at === -1) this.players.push(info);
     else this.players[at] = info;
@@ -173,6 +185,34 @@ export class Roster {
     };
     if (probe.steam_id === null && probe.eos_id === null) return null;
     return this.players.find((known) => sameIds(known, probe)) ?? null;
+  }
+
+  /** The last nickname seen for these ids, also of a player who left. */
+  lastName(steamId: string | null, eosId: string | null): string | null {
+    const steam = cleanId(steamId);
+    const eos = cleanId(eosId);
+    return (
+      (steam !== null ? this.names.get(`s:${steam}`) : undefined) ??
+      (eos !== null ? this.names.get(`e:${eos}`) : undefined) ??
+      null
+    );
+  }
+
+  private rememberName(info: PlayerInfo): void {
+    if (!info.name) return;
+    for (const key of [
+      info.steam_id !== null ? `s:${info.steam_id}` : null,
+      info.eos_id !== null ? `e:${info.eos_id}` : null,
+    ]) {
+      if (key === null) continue;
+      this.names.delete(key);
+      this.names.set(key, info.name);
+    }
+    while (this.names.size > MAX_REMEMBERED_NAMES) {
+      const oldest = this.names.keys().next().value;
+      if (oldest === undefined) break;
+      this.names.delete(oldest);
+    }
   }
 
   /** Finds a player by player controller name. */
@@ -451,10 +491,11 @@ function combat(line: CombatLine, env: EnrichEnv) {
 
 const connected = handler((d: TPlayerConnected, env) => {
   const player = byIds(env, d.steamID, d.eosID);
+  const name = player?.name ?? env.roster.lastName(d.steamID, d.eosID) ?? '';
   return [
     pending(
       'PLAYER_CONNECTED',
-      { name: player?.name ?? '' },
+      { name },
       logTime(d.time, env.now),
       eventCtx(env, player),
       cleanId(d.ip),
