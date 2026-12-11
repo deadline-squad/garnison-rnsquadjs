@@ -1095,6 +1095,26 @@ describe('toPendingEvents', () => {
     expect(event.data).toEqual({ name: '' });
   });
 
+  it('names a player who reconnects after a map change emptied the list', () => {
+    const e = env();
+    e.roster.replace([]);
+    const [event] = run(
+      {
+        event: EVENTS.PLAYER_CONNECTED,
+        data: {
+          ...base,
+          playerController: 'BP_PlayerController_C_7',
+          ip: '203.0.113.7',
+          eosID: EOS_A,
+          steamID: STEAM_A,
+          event: EVENTS.PLAYER_CONNECTED,
+        } satisfies TPlayerConnected,
+      },
+      e,
+    );
+    expect(event.data).toEqual({ name: 'Alice' });
+  });
+
   describe('vehicle lines', () => {
     const possess = (raw: string) =>
       ({
@@ -1260,6 +1280,19 @@ describe('Roster', () => {
     roster.remove(STEAM_A, null);
     expect(roster.byIds(STEAM_A, null)).toBeNull();
     expect(roster.byIds(STEAM_B, null)).not.toBeNull();
+  });
+
+  it('remembers the last nickname of a player who left', () => {
+    const roster = new Roster();
+    roster.replace([alice]);
+    roster.upsert({ ...alice, name: 'Alice2' });
+    roster.replace([]);
+    roster.remove(STEAM_A, EOS_A);
+    expect(roster.byIds(STEAM_A, null)).toBeNull();
+    expect(roster.lastName(STEAM_A, null)).toBe('Alice2');
+    expect(roster.lastName(null, EOS_A)).toBe('Alice2');
+    expect(roster.lastName(STEAM_B, null)).toBeNull();
+    expect(roster.lastName(null, null)).toBeNull();
   });
 
   it('survives a round trip through resume.json and skips shared nicknames', () => {
