@@ -126,7 +126,8 @@ describe('batch delivery', () => {
   });
 
   it('keeps every frame within the frame limit', async () => {
-    fill(1, 7, 'x'.repeat(1_500_000));
+    // Two events fit in a frame, three do not.
+    fill(1, 7, 'x'.repeat(Math.floor(MAX_FRAME_BYTES * 0.36)));
     connect();
 
     await panel.waitFor(() => stored().length === 7, 5000);
