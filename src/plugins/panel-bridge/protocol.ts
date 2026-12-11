@@ -2,7 +2,7 @@
 // Regenerate with `cargo run -p gen-bridge-ts`.
 
 export const PROTOCOL_VERSION = 1;
-export const MAX_FRAME_BYTES = 4194304;
+export const MAX_FRAME_BYTES = 33554432;
 export const MAX_BATCH_EVENTS = 1000;
 export const MAX_UNACKED_BATCHES = 8;
 export const PING_INTERVAL_SECS = 15;
