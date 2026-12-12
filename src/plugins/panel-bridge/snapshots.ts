@@ -125,10 +125,25 @@ function snapshotPlayer(player: TPlayer): SnapshotPlayer {
   };
 }
 
+function playersSnapshot(
+  players: Map<string, TPlayer>,
+  e: EnrichEnv,
+): PendingEvent {
+  return pending(
+    'SNAPSHOT_PLAYERS',
+    { players: [...players.values()].map(snapshotPlayer) },
+    e.now,
+    eventCtx(e, null),
+  );
+}
+
 /**
  * Keeps the last known players, squads, server info and admins, and turns
  * their changes into events. The first player and squad observations form
  * the baseline for the keyframe.
+ *
+ * A poll with a new or renamed player also sends `SNAPSHOT_PLAYERS`, the
+ * only event that carries nicknames of players who just connected.
  *
  * Players and squads come from the core's 30 s polls (`UPDATED_PLAYERS`,
  * `UPDATED_SQUADS`). Server info is polled here, since the core reads it only
@@ -213,9 +228,20 @@ export function createSnapshots(options: SnapshotOptions): Snapshots {
         }
       }
     }
+    // The log line of a connection has no nickname and comes before the
+    // player appears here, so a new or renamed player is announced with the
+    // whole roster: its nickname reaches the panel within one poll instead of
+    // at the next keyframe.
+    const named =
+      players !== null &&
+      [...next].some(
+        ([key, player]) => players?.get(key)?.name !== player.name,
+      );
     players = next;
     e.roster.replace(list);
-    flush(sources.flatMap((source) => toPendingEvents(source, e)));
+    const events = sources.flatMap((source) => toPendingEvents(source, e));
+    if (named) events.push(playersSnapshot(next, e));
+    flush(events);
   };
 
   const onSquads = (list: TSquad[]) => {
@@ -329,16 +355,7 @@ export function createSnapshots(options: SnapshotOptions): Snapshots {
       );
     }
     startAdmins = null;
-    if (players) {
-      events.push(
-        pending(
-          'SNAPSHOT_PLAYERS',
-          { players: [...players.values()].map(snapshotPlayer) },
-          e.now,
-          eventCtx(e, null),
-        ),
-      );
-    }
+    if (players) events.push(playersSnapshot(players, e));
     if (squads) {
       const data = [...squads.values()].flatMap((squad) => {
         const entry = squadData(squad);
