@@ -148,6 +148,30 @@ describe('createSnapshots', () => {
     });
   });
 
+  it('sends the roster when a player joins or changes nickname', () => {
+    const h = harness();
+    h.coreListener.emit(EVENTS.UPDATED_PLAYERS, [ALICE]);
+    expect(h.emitted).toEqual([]);
+
+    h.coreListener.emit(EVENTS.UPDATED_PLAYERS, [ALICE, BOB]);
+    expect(h.types()).toEqual(['SNAPSHOT_PLAYERS']);
+    expect(
+      (h.emitted[0].data as { players: { name: string }[] }).players.map(
+        (player) => player.name,
+      ),
+    ).toEqual(['Alice', 'Bob']);
+    h.reset();
+
+    h.coreListener.emit(EVENTS.UPDATED_PLAYERS, [ALICE]);
+    expect(h.emitted).toEqual([]);
+
+    h.coreListener.emit(EVENTS.UPDATED_PLAYERS, [{ ...ALICE, name: 'Alicia' }]);
+    expect(h.types()).toEqual(['SNAPSHOT_PLAYERS']);
+    expect(h.emitted[0].data).toMatchObject({
+      players: [{ name: 'Alicia' }],
+    });
+  });
+
   it('keeps the roster in step with every players poll', () => {
     const h = harness();
     h.coreListener.emit(EVENTS.UPDATED_PLAYERS, [ALICE, BOB]);
